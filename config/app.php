@@ -92,7 +92,8 @@ return [
     ],
 
     'identity' => [
-        // 'none' until a provider (e.g. Stripe Identity, Onfido) is integrated; 'simulated' = development only.
+        // 'stripe' (Stripe Identity, same Stripe account as payments) | 'none' (shown as "coming soon")
+        // | 'simulated' (development only).
         'provider' => getenv('IDENTITY_PROVIDER') ?: 'none',
     ],
 

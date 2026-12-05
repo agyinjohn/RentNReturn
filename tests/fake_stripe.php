@@ -90,6 +90,12 @@ switch (true) {
             $charge = ['id' => $chargeId, 'object' => 'charge', 'paid' => true, 'payment_method_details' => ['type' => 'card', 'card' => $card]];
         }
         $respond(200, ['id' => $m[1], 'object' => 'payment_intent', 'status' => 'succeeded', 'latest_charge' => $charge]);
+    case $method === 'POST' && $path === '/v1/identity/verification_sessions':
+        $id = $newId('vs_');
+        $obj = ['id' => $id, 'object' => 'identity.verification_session', 'type' => $params['type'] ?? null, 'status' => 'requires_input',
+            'url' => 'https://verify.stripe.com/start/test_' . substr($id, 3), 'metadata' => $params['metadata'] ?? [], 'options' => $params['options'] ?? [],
+            'return_url' => $params['return_url'] ?? null, 'last_error' => null];
+        break;
     case $method === 'POST' && $path === '/v1/refunds':
         if (!empty($state['config']['fail_next_refund'])) {
             $state['config']['fail_next_refund'] = '';

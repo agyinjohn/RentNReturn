@@ -64,6 +64,17 @@ final class StripeGateway
         return $this->client->accounts->createLoginLink($accountId)->url;
     }
 
+    /** Stripe Identity: document + matching selfie check on Stripe's hosted page. */
+    public function createIdentitySession(int $userId, string $returnUrl): array
+    {
+        return $this->client->identity->verificationSessions->create([
+            'type' => 'document',
+            'options' => ['document' => ['require_matching_selfie' => 'true', 'require_live_capture' => 'true']],
+            'metadata' => ['user_id' => (string) $userId],
+            'return_url' => $returnUrl,
+        ])->toArray();
+    }
+
     public function createCheckoutSession(array $params, string $idempotencyKey): array
     {
         return $this->client->checkout->sessions->create($params, ['idempotency_key' => $idempotencyKey])->toArray();

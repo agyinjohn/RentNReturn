@@ -25,7 +25,8 @@ class WebhookController extends Controller
             (bool) preg_match('/^(sk|rk)_live_/', $this->config['stripe']['secret_key']),
             $this->payments(),
             $this->connect(),
-            $this->disputes()
+            $this->disputes(),
+            new \App\Verification\IdentityVerification(Database::get($this->config), \App\Verification\IdentityVerification::providerFromConfig($this->config))
         );
         [$status, $body] = $processor->handle((string) file_get_contents('php://input'), (string) ($_SERVER['HTTP_STRIPE_SIGNATURE'] ?? ''));
         http_response_code($status);

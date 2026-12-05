@@ -43,6 +43,8 @@ $tick = static fn (bool $ok): string => $ok ? '<span class="verify-yes">✓ Veri
           <span><strong>Identity</strong><br><span class="meta">
             <?php if (!empty($user['identity_verified_at'])): ?>
               Checked by our verification partner. Your documents are not stored by RentNReturn.
+            <?php elseif ($identityStatus === 'pending' && ($_GET['identity'] ?? '') === 'returned'): ?>
+              Thanks — we're waiting for the result of your check. This usually takes a minute or two; refresh this page.
             <?php elseif ($identityStatus === 'pending'): ?>
               Check started — finish it on our partner's page, or start again.
             <?php elseif (in_array($identityStatus, ['failed', 'expired', 'withdrawn'], true)): ?>

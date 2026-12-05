@@ -27,9 +27,10 @@ final class Security
 
     /**
      * Pages a form on this site may redirect to. Browsers apply form-action to the redirect after a form POST, so
-     * "Pay" (→ Stripe Checkout) and "Set up payouts" (→ Stripe Connect) need Stripe's hosted pages listed here.
+     * "Pay" (→ Stripe Checkout), "Set up payouts" (→ Stripe Connect) and "Verify identity" (→ Stripe Identity) need
+     * Stripe's hosted pages listed here.
      */
-    public const FORM_TARGETS = ["'self'", 'https://checkout.stripe.com', 'https://connect.stripe.com'];
+    public const FORM_TARGETS = ["'self'", 'https://checkout.stripe.com', 'https://connect.stripe.com', 'https://verify.stripe.com'];
 
     public static function sendHeaders(array $config): void
     {

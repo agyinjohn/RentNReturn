@@ -66,6 +66,7 @@ final class ConfigValidatorTest extends TestCase
             'stripe without webhook secret' => [['stripe' => ['webhook_secret' => '']], 'STRIPE_WEBHOOK_SECRET'],
             'publishable key used as secret' => [['stripe' => ['secret_key' => 'pk_test_abc']], 'STRIPE_SECRET_KEY'],
             'unknown fee payer' => [['payments' => ['fee_payer' => 'both']], 'PLATFORM_FEE_PAYER'],
+            'stripe identity without stripe key' => [['identity' => ['provider' => 'stripe'], 'stripe' => ['secret_key' => '']], 'IDENTITY_PROVIDER=stripe'],
         ];
     }
 

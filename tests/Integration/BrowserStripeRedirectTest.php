@@ -23,7 +23,7 @@ final class BrowserStripeRedirectTest extends IntegrationTestCase
             $this->markTestSkipped('Playwright is not installed (npm install -g playwright && npx playwright install chromium).');
         }
         $fake = FakeStripe::start();
-        $app = TestEnvironment::server($fake->appEnv());
+        $app = TestEnvironment::server($fake->appEnv(['IDENTITY_PROVIDER' => 'stripe']));
         $ownerEmail = $this->uniqueEmail('owner');
         $renterEmail = $this->uniqueEmail('renter');
         $ownerId = $this->createUser($ownerEmail);
@@ -43,5 +43,7 @@ final class BrowserStripeRedirectTest extends IntegrationTestCase
         $this->assertStringStartsWith('https://checkout.stripe.com/c/pay/cs_test_', (string) $result['pay']['reached'], 'Pay must reach Stripe Checkout');
         $this->assertSame([], $result['onboard']['csp'], 'No CSP violation when setting up payouts');
         $this->assertStringStartsWith('https://connect.stripe.com/setup/', (string) $result['onboard']['reached'], 'Set up payouts must reach Stripe Connect');
+        $this->assertSame([], $result['identity']['csp'], 'No CSP violation when verifying identity');
+        $this->assertStringStartsWith('https://verify.stripe.com/start/', (string) $result['identity']['reached'], 'Verify identity must reach Stripe Identity');
     }
 }

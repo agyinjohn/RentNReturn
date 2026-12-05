@@ -55,7 +55,9 @@ accepts only UK mobiles). Failures are logged as `"message":"SMS delivery failed
 3. Developers → Webhooks → *Add endpoint* `https://<domain>/webhooks/stripe` with events
    `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`,
    `checkout.session.async_payment_failed`, `refund.created`, `refund.updated`, `refund.failed`,
-   `charge.dispute.created`, `charge.dispute.closed` (card chargebacks), and
+   `charge.dispute.created`, `charge.dispute.closed` (card chargebacks),
+   `identity.verification_session.verified`, `identity.verification_session.requires_input`,
+   `identity.verification_session.canceled` (when `IDENTITY_PROVIDER=stripe`), and
    `account.updated` (tick **Listen to events on Connected accounts** for that one). Copy the signing secret into
    `STRIPE_WEBHOOK_SECRET`.
 4. Settings → Payment methods: keep **Cards**, **Apple Pay** and **Google Pay** on (default). No Apple Pay domain
@@ -79,7 +81,11 @@ their own account; remove access the day someone leaves.
 
 ### Identity verification
 
-`IDENTITY_PROVIDER=none` until a provider is integrated (users see "coming soon"). `simulated` is for development
+`IDENTITY_PROVIDER=stripe` uses **Stripe Identity** (photo ID + matching live selfie, on Stripe's hosted page
+`verify.stripe.com`). It uses the same Stripe account and key as payments: activate Identity in the Stripe dashboard
+(Settings → Identity) and add the three `identity.verification_session.*` webhook events above. The result is taken
+**only** from signed webhooks; returning from Stripe just shows "waiting for the result". Stripe charges per check
+(about £1.20 in the UK; check current pricing). `none` shows "coming soon". `simulated` is for development
 demos only and is refused on staging/production. To inspect or change a user's status:
 `php bin/verification.php status <email>`, `... withdraw <email> "<reason>"`,
 `... record <provider> <reference> <verified|failed|expired|withdrawn>`. Every change is kept in `user_verifications`.

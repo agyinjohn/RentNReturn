@@ -24,6 +24,9 @@ final class IdentityVerification
     {
         return match ($config['identity']['provider']) {
             'simulated' => new SimulatedIdentityProvider(),
+            'stripe' => ($config['stripe']['secret_key'] ?? '') !== ''
+                ? new StripeIdentityProvider(new \App\Payments\StripeGateway($config['stripe']))
+                : new UnavailableIdentityProvider(),
             default => new UnavailableIdentityProvider(),
         };
     }

@@ -62,13 +62,13 @@ class VerificationController extends Controller
     {
         $user = Auth::user($this->config);
         try {
-            $url = $this->identity()->start((int) $user['id'], $this->config['url'] . '/profile');
+            $url = $this->identity()->start((int) $user['id'], $this->config['url'] . '/profile?identity=returned');
         } catch (VerificationException $e) {
             $_SESSION['profile_error'] = $e->getMessage();
             $this->redirect('/profile');
             return;
         }
-        $this->redirect($url);
+        $this->redirect($url, 303);
     }
 
     /** DEVELOPMENT ONLY: stand-in for a provider's hosted check page. */

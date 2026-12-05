@@ -27,7 +27,8 @@ final class WebhookProcessor
         private bool $liveKeys,
         private PaymentService $payments,
         private ?ConnectService $connect,
-        private ?\App\Disputes\DisputeService $disputes = null
+        private ?\App\Disputes\DisputeService $disputes = null,
+        private ?\App\Verification\IdentityVerification $identity = null
     ) {
     }
 
@@ -91,8 +92,21 @@ final class WebhookProcessor
             // Card chargebacks: recorded separately from renter/owner disputes, linked to the booking.
             'charge.dispute.created' => $this->disputes?->recordChargeback($object) ?? 'ignored',
             'charge.dispute.closed' => $this->disputes?->closeChargeback($object) ?? 'ignored',
+            // Stripe Identity outcomes: the only way identity (and so the Verified badge) is set in production.
+            'identity.verification_session.verified', 'identity.verification_session.requires_input',
+            'identity.verification_session.canceled' => $this->identityOutcome($type, $object),
             default => 'ignored',
         };
+    }
+
+    private function identityOutcome(string $type, array $session): string
+    {
+        $outcome = \App\Verification\StripeIdentityProvider::outcome($type, $session);
+        if ($outcome === null || $this->identity === null) {
+            return 'ignored';
+        }
+        $userId = $this->identity->recordResult(\App\Verification\StripeIdentityProvider::NAME, (string) ($session['id'] ?? ''), $outcome[0], $outcome[1]);
+        return $userId === null ? 'unknown_identity_session' : 'identity_' . $outcome[0];
     }
 
     private function accountUpdated(array $account): string

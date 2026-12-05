@@ -58,6 +58,9 @@ final class ConfigValidator
         } elseif (($sms['twilio_sid'] ?? '') === '' || ($sms['twilio_token'] ?? '') === '' || ($sms['twilio_from'] ?? '') === '') {
             $problems[] = 'TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM are required when SMS_DRIVER=twilio.';
         }
+        if (($config['identity']['provider'] ?? 'none') === 'stripe' && $stripeKey === '') {
+            $problems[] = 'IDENTITY_PROVIDER=stripe needs STRIPE_SECRET_KEY (Stripe Identity uses the same Stripe account).';
+        }
         if (($config['identity']['provider'] ?? 'none') === 'simulated') {
             $problems[] = 'IDENTITY_PROVIDER=simulated is for development only (anyone could verify themselves).';
         }
