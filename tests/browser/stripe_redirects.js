@@ -29,7 +29,9 @@ async function check(browser, email, pagePath, buttonSelector, stripeHost) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  // Never contact the real Stripe: its hosts resolve nowhere, so the browser's request to them is recorded and then
+  // fails. (With internet access, Stripe answers our fake links with further redirects that are not ours to test.)
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP *.stripe.com ~NOTFOUND, MAP stripe.com ~NOTFOUND'] });
   try {
     const pay = await check(browser, renterEmail, `/rentals/${rentalId}`, 'form[action$="/pay"] button', 'checkout.stripe.com');
     const onboard = await check(browser, ownerEmail, '/payouts', 'form[action="/payouts/onboard"] button', 'connect.stripe.com');
