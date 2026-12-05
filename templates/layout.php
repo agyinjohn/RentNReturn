@@ -12,14 +12,18 @@ $pageTitle = $pageTitle ?? 'RentNReturn';
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/app.css">
+  <script src="/assets/js/app.js"></script>
 </head>
 <body>
   <header class="site-header">
     <div class="wrap">
       <a href="/" class="logo">
-        <img src="/assets/images/logo.png" alt="RentNReturn" style="height: 38px;">
+        <img src="/assets/images/logo.png" alt="RentNReturn" class="logo-img">
       </a>
-      <nav class="nav">
+      <button type="button" class="nav-toggle" aria-controls="site-nav" aria-expanded="false" aria-label="Menu">
+        <span class="nav-toggle-bar"></span><span class="nav-toggle-bar"></span><span class="nav-toggle-bar"></span>
+      </button>
+      <nav class="nav" id="site-nav" aria-label="Main">
         <a href="/listings">Browse</a>
         <?php if ($currentUser): ?>
           <a href="/listings/create">List an item</a>

@@ -324,4 +324,5 @@ INSERT INTO schema_migrations (version) VALUES
     ('2026_10_18_step2_bookings'),
     ('2026_10_18_step3_verification'),
     ('2026_10_18_step4_payments'),
-    ('2026_12_05_step5_wallets');
+    ('2026_12_05_step5_wallets'),
+    ('2026_12_06_require_listing_photos');

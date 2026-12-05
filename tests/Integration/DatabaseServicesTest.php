@@ -82,11 +82,12 @@ final class DatabaseServicesTest extends TestCase
         }
 
         $migrator = new Migrator($server, dirname(__DIR__, 2) . '/storage');
-        $this->assertSame(['2026_10_05_phase2_foundation', '2026_10_18_step1_accounts', '2026_10_18_step2_bookings', '2026_10_18_step3_verification', '2026_10_18_step4_payments', '2026_12_05_step5_wallets'], $migrator->migrate());
+        $this->assertSame(['2026_10_05_phase2_foundation', '2026_10_18_step1_accounts', '2026_10_18_step2_bookings', '2026_10_18_step3_verification', '2026_10_18_step4_payments', '2026_12_05_step5_wallets', '2026_12_06_require_listing_photos'], $migrator->migrate());
         $this->assertSame([], $migrator->migrate(), 'Second run must be a no-op');
 
         $this->assertSame(['drill', 'drill-2', 'drill-3', 'saw'], $server->query('SELECT slug FROM listings ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN));
         $this->assertSame('approved_awaiting_payment', $server->query('SELECT status FROM bookings')->fetchColumn());
+        $this->assertSame(0, (int) $server->query('SELECT COUNT(*) FROM listings WHERE published = 1')->fetchColumn(), 'Live listings without photos go back to draft');
 
         $migrated = $this->columnsAndIndexes($mvpDb);
         $this->assertSame($fresh['columns'], $migrated['columns'], 'Every column must match a fresh install');

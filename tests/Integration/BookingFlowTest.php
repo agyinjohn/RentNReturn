@@ -166,6 +166,25 @@ final class BookingFlowTest extends IntegrationTestCase
         $this->assertSame('expired', $this->rentalStatus($a), 'An expired booking cannot be revived');
     }
 
+    /** Darren's check: renter and owner must see exactly the same payment deadline for a booking. */
+    public function testRenterAndOwnerSeeTheSamePaymentDeadline(): void
+    {
+        [$owner, $ownerId] = $this->signedInUser('owner');
+        $listingId = $this->createListing($ownerId);
+        [$renter] = $this->signedInUser('renter');
+        $id = $this->request($renter, $listingId, $this->day(4), $this->day(6));
+        $owner->post("/requests/{$id}/accept");
+
+        $due = (string) $this->db()->query("SELECT payment_due_at FROM bookings WHERE rental_request_id = {$id}")->fetchColumn();
+        $expected = (new \DateTimeImmutable($due, new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('Europe/London'))->format('j M Y, H:i');
+        $shown = [];
+        foreach (['renter' => $renter, 'owner' => $owner] as $who => $b) {
+            preg_match('#<dt>Payment due by</dt>\s*<dd>([^<]+)</dd>#', $b->get("/rentals/{$id}")->body, $m);
+            $shown[$who] = trim($m[1] ?? '');
+        }
+        $this->assertSame(['renter' => $expected . ' (UK time)', 'owner' => $expected . ' (UK time)'], $shown);
+    }
+
     public function testRenterAndOwnerShareTheBookingPageAndHistoryOthersCannotSeeIt(): void
     {
         [$owner, $ownerId] = $this->signedInUser('owner');

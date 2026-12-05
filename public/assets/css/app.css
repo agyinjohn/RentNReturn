@@ -745,3 +745,55 @@ body::after {
 .payout-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .payout-table th, .payout-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--color-border); vertical-align: top; }
 @media (max-width: 600px) { .payout-table .hide-sm { display: none; } }
+
+/* Header: logo size and compact mobile menu */
+.logo-img { height: 38px; width: auto; display: block; }
+.site-header .wrap { position: relative; }
+.nav-toggle { display: none; }
+
+@media (max-width: 900px) {
+  .site-header { padding: 10px 0; }
+  .logo-img { height: 30px; }
+  .nav-toggle {
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+  .nav-toggle-bar { display: block; height: 2px; width: 100%; background: var(--color-primary); border-radius: 2px; transition: transform 0.2s, opacity 0.2s; }
+  .nav-toggle[aria-expanded="true"] .nav-toggle-bar:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .nav-toggle[aria-expanded="true"] .nav-toggle-bar:nth-child(2) { opacity: 0; }
+  .nav-toggle[aria-expanded="true"] .nav-toggle-bar:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+  /* Collapsed only when JavaScript is running; otherwise the full menu stays visible. */
+  .js .nav {
+    display: none;
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding: 8px 20px 16px;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+    box-shadow: 0 8px 16px rgba(44, 51, 40, 0.08);
+  }
+  .js .nav.is-open { display: flex; }
+  .js .nav a, .js .nav form, .js .nav form button { width: 100%; text-align: left; }
+  .js .nav a { padding: 12px 14px; font-size: 1rem; }
+  .js .nav .btn, .js .nav form button { text-align: center; margin-top: 6px; padding: 12px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-toggle-bar { transition: none; }
+}
+.add-photos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
+.add-photos input[type="file"] { font-size: 0.85rem; max-width: 100%; }

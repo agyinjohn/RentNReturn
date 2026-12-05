@@ -385,14 +385,17 @@ class ListingController extends Controller
         }
         $pdo = Database::get($this->config);
         $stmt = $pdo->prepare('
-            SELECT l.*, (SELECT file_path FROM listing_images WHERE listing_id = l.id ORDER BY sort_order LIMIT 1) AS cover_image
+            SELECT l.*, (SELECT file_path FROM listing_images WHERE listing_id = l.id ORDER BY sort_order LIMIT 1) AS cover_image,
+                   (SELECT COUNT(*) FROM listing_images WHERE listing_id = l.id) AS photo_count
             FROM listings l WHERE l.user_id = ?
             ORDER BY l.updated_at DESC
         ');
         $stmt->execute([$user['id']]);
         $listings = $stmt->fetchAll();
         $success = $_SESSION['listing_success'] ?? null;
-        unset($_SESSION['listing_success']);
+        $error = $_SESSION['listing_error'] ?? null;
+        unset($_SESSION['listing_success'], $_SESSION['listing_error']);
+        $maxPhotos = $this->config['upload']['max_files'];
         $conditions = $this->config['conditions'];
         $categories = $this->config['categories'];
         include $this->config['base_path'] . '/templates/listings/my.php';
@@ -439,10 +442,80 @@ class ListingController extends Controller
         }
         $id = (int) ($params['id'] ?? 0);
         $pdo = Database::get($this->config);
-        $stmt = $pdo->prepare('UPDATE listings SET published = 1 WHERE id = ? AND user_id = ?');
+        // Every live listing must show at least one photo.
+        $stmt = $pdo->prepare('UPDATE listings l SET l.published = 1 WHERE l.id = ? AND l.user_id = ? AND EXISTS (SELECT 1 FROM listing_images i WHERE i.listing_id = l.id)');
         $stmt->execute([$id, $user['id']]);
-        $_SESSION['listing_success'] = 'Listing published.';
+        if ($stmt->rowCount() === 1 || $this->listingIsPublished($id, (int) $user['id'])) {
+            $_SESSION['listing_success'] = 'Listing published.';
+        } else {
+            $_SESSION['listing_error'] = 'Add at least one photo before publishing this listing.';
+        }
         $this->redirect('/listings/my');
+    }
+
+    /** Owner adds photos to an existing listing (up to the 5-photo limit), with the same checks as listing creation. */
+    public function addPhotos(array $params): void
+    {
+        $user = Auth::user($this->config);
+        $id = (int) ($params['id'] ?? 0);
+        $pdo = Database::get($this->config);
+        $stmt = $pdo->prepare('SELECT COUNT(i.id) AS photos, COALESCE(MAX(i.sort_order), -1) AS last_sort FROM listings l LEFT JOIN listing_images i ON i.listing_id = l.id WHERE l.id = ? AND l.user_id = ? GROUP BY l.id');
+        $stmt->execute([$id, $user['id']]);
+        $listing = $stmt->fetch();
+        if (!$listing) {
+            $this->redirect('/listings/my');
+            return;
+        }
+        $uploadConfig = $this->config['upload'];
+        $room = $uploadConfig['max_files'] - (int) $listing['photos'];
+        $names = array_values(array_filter((array) ($_FILES['images']['name'] ?? []), static fn ($n) => $n !== ''));
+        $error = null;
+        $files = [];
+        if ($names === []) {
+            $error = 'Please choose at least one photo.';
+        } elseif (count($names) > $room) {
+            $error = $room > 0 ? "You can add up to {$room} more photo" . ($room === 1 ? '' : 's') . " (5 in total)." : 'This listing already has the maximum of 5 photos.';
+        } else {
+            $maxSize = $uploadConfig['max_size_mb'] * 1024 * 1024;
+            foreach (array_keys($names) as $i) {
+                $tmp = $_FILES['images']['tmp_name'][$i] ?? '';
+                $type = $tmp !== '' ? Security::detectImageType($tmp, $uploadConfig) : null;
+                if (($_FILES['images']['error'][$i] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($tmp)
+                    || $_FILES['images']['size'][$i] > $maxSize || $type === null || !in_array($type, $uploadConfig['allowed_types'], true)) {
+                    $error = 'Please upload JPEG, PNG or WebP photos under ' . $uploadConfig['max_size_mb'] . ' MB each.';
+                    break;
+                }
+                $files[] = ['tmp' => $tmp, 'ext' => Security::imageExtension($type)];
+            }
+        }
+        if ($error !== null) {
+            unset($_SESSION['listing_success']);
+            $_SESSION['listing_error'] = $error;
+            $this->redirect('/listings/my');
+            return;
+        }
+        $uploadDir = $uploadConfig['listing_images_path'];
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+        $sort = (int) $listing['last_sort'];
+        foreach ($files as $file) {
+            $sort++;
+            $basename = $id . '_' . $sort . '_' . bin2hex(random_bytes(4)) . '.' . $file['ext'];
+            if (move_uploaded_file($file['tmp'], $uploadDir . DIRECTORY_SEPARATOR . $basename)) {
+                $pdo->prepare('INSERT INTO listing_images (listing_id, file_path, sort_order) VALUES (?, ?, ?)')->execute([$id, 'uploads/listings/' . $basename, $sort]);
+            }
+        }
+        unset($_SESSION['listing_error']);
+        $_SESSION['listing_success'] = count($files) === 1 ? 'Photo added.' : count($files) . ' photos added.';
+        $this->redirect('/listings/my');
+    }
+
+    private function listingIsPublished(int $id, int $ownerId): bool
+    {
+        $stmt = Database::get($this->config)->prepare('SELECT published FROM listings WHERE id = ? AND user_id = ?');
+        $stmt->execute([$id, $ownerId]);
+        return (bool) $stmt->fetchColumn();
     }
 
     public function unpublish(array $params): void

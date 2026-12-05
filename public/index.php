@@ -57,6 +57,7 @@ $router->get('/listings/my', 'App\Controllers\ListingController::myListings', tr
 $router->get('/listings/{slug}', 'App\Controllers\ListingController::show');
 $router->post('/listings/{id}/publish', 'App\Controllers\ListingController::publish', true, true);
 $router->post('/listings/{id}/unpublish', 'App\Controllers\ListingController::unpublish', true);
+$router->post('/listings/{id}/photos', 'App\Controllers\ListingController::addPhotos', true, true);
 
 // AI description
 $router->post('/api/listing/ai-describe', 'App\Controllers\Api\AiDescribeController::describe', true, true);
