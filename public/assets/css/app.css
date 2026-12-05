@@ -751,7 +751,15 @@ body::after {
 .site-header .wrap { position: relative; }
 .nav-toggle { display: none; }
 
-@media (max-width: 900px) {
+/* Wider screens: compact links so the full signed-in menu (admins have the most links) stays on one row. */
+@media (min-width: 1101px) {
+  .nav { gap: 2px; flex-wrap: nowrap; }
+  .nav a { padding: 8px 9px; font-size: 0.9rem; white-space: nowrap; }
+  .nav .btn { padding: 8px 12px; }
+}
+
+/* Hamburger menu on phones and tablets. */
+@media (max-width: 1100px) {
   .site-header { padding: 10px 0; }
   .logo-img { height: 30px; }
   .nav-toggle {
