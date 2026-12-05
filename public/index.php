@@ -12,6 +12,16 @@ if (!str_starts_with((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_
     App\Auth::init($config);
 }
 
+// Notifications queued during this request are sent after the response has gone to the browser.
+register_shutdown_function(static function () use ($config): void {
+    if (App\Notifications\Notifier::$queued > 0) {
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        }
+        App\Notifications\Notifier::deliverQueued($config);
+    }
+});
+
 $router = new App\Router($config);
 
 // Route flags: get/post(path, handler, auth required, verified email required)
@@ -34,6 +44,11 @@ $router->get('/verify-email', 'App\Controllers\EmailVerificationController::noti
 $router->post('/verify-email/resend', 'App\Controllers\EmailVerificationController::resend', true);
 $router->get('/profile', 'App\Controllers\ProfileController::edit', true);
 $router->post('/profile', 'App\Controllers\ProfileController::update', true);
+$router->post('/profile/notifications', 'App\Controllers\AccountController::notifications', true);
+$router->post('/profile/email', 'App\Controllers\AccountController::requestEmailChange', true);
+$router->get('/profile/email/confirm', 'App\Controllers\AccountController::confirmEmailChange');
+$router->get('/profile/export', 'App\Controllers\AccountController::export', true);
+$router->post('/profile/close', 'App\Controllers\AccountController::close', true);
 
 // Verification (mobile code, identity check). Public member pages show only display name, badge and history.
 $router->get('/verify/phone', 'App\Controllers\VerificationController::phoneForm', true);

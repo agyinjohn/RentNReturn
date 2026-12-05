@@ -51,12 +51,12 @@ class Auth
             return self::$user = null;
         }
         $pdo = Database::get($config);
-        $stmt = $pdo->prepare('SELECT id, email, email_verified_at, name, display_name, phone, phone_verified_at, identity_verified_at, contact_preference, role, suspended_at, session_version FROM users WHERE id = ?');
+        $stmt = $pdo->prepare('SELECT id, email, pending_email, email_verified_at, name, display_name, phone, phone_verified_at, identity_verified_at, contact_preference, notify_sms, marketing_opt_in_at, role, suspended_at, closed_at, session_version FROM users WHERE id = ?');
         $stmt->execute([$_SESSION['user_id']]);
         $user = $stmt->fetch();
         // A password change bumps session_version, which signs out every other session for that user.
         // A suspended account is signed out immediately.
-        if (!$user || (int) $user['session_version'] !== (int) ($_SESSION['session_version'] ?? -1) || $user['suspended_at'] !== null) {
+        if (!$user || (int) $user['session_version'] !== (int) ($_SESSION['session_version'] ?? -1) || $user['suspended_at'] !== null || $user['closed_at'] !== null) {
             self::logout();
             return self::$user = null;
         }

@@ -50,12 +50,12 @@ abstract class Controller
 
     protected function bookings(): BookingService
     {
-        return new BookingService(Database::get($this->config), $this->config['bookings']);
+        return new BookingService(Database::get($this->config), $this->config['bookings'], $this->notifier());
     }
 
     protected function payments(): PaymentService
     {
-        return new PaymentService(Database::get($this->config), $this->stripeGateway(), $this->bookings(), $this->config);
+        return new PaymentService(Database::get($this->config), $this->stripeGateway(), $this->bookings(), $this->config, $this->notifier());
     }
 
     protected function connect(): ?ConnectService
@@ -89,6 +89,11 @@ abstract class Controller
         header('Cache-Control: private, no-store');
         header('X-Content-Type-Options: nosniff');
         readfile($path);
+    }
+
+    protected function notifier(): \App\Notifications\Notifier
+    {
+        return new \App\Notifications\Notifier(Database::get($this->config), $this->config);
     }
 
     protected function tokens(): UserTokens

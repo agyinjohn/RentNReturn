@@ -27,7 +27,8 @@ final class PaymentService
         private PDO $pdo,
         private ?StripeGateway $stripe,
         private BookingService $bookings,
-        private array $config
+        private array $config,
+        private ?\App\Notifications\Notifier $notifier = null
     ) {
     }
 
@@ -368,6 +369,7 @@ final class PaymentService
                 $this->pdo->prepare('UPDATE payments SET refunded_pence = ?, status = ? WHERE id = ?')
                     ->execute([$refunded, $refunded >= (int) $payment['amount_pence'] ? 'refunded' : 'partially_refunded', $payment['id']]);
                 $this->ledger($payment, 'refund', -(int) $refund['amount_pence'], $stripeRefundId, $refund['actor'], $refund['reason']);
+                $this->notifyBookingParty((int) $payment['booking_id'], 'renter', 'refund_issued', ['amount_pence' => (int) $refund['amount_pence']]);
                 // RentNReturn's share is always charge − owner share (= the fee). After refunds it keeps
                 // (charge − refunded) − owner's remaining share; the rest of the commission goes back.
                 $ownerLeft = Fees::ownerShareAfterRefund((int) $payment['amount_pence'], (int) $payment['owner_amount_pence'], $refunded);
@@ -479,6 +481,7 @@ final class PaymentService
                 ->execute([$transfer['id'], $payout['stripe_account_id'], $payout['id']]);
             $payment = $this->lockPayment((int) $payout['payment_id']);
             $this->ledger($payment, 'transfer', -(int) $payout['amount_pence'], $transfer['id'], 'system', 'Owner payout');
+            $this->notifyBookingParty($bookingId, 'owner', 'payout_sent', ['amount_pence' => (int) $payout['amount_pence']]);
             $this->pdo->commit();
         } catch (\Throwable $e) {
             $this->pdo->rollBack();
@@ -486,6 +489,19 @@ final class PaymentService
         }
         Logger::info('Owner payout transferred', ['payout_id' => $payout['id'], 'amount' => $payout['amount_pence']]);
         return 'transferred';
+    }
+
+    private function notifyBookingParty(int $bookingId, string $role, string $type, array $data): void
+    {
+        if ($this->notifier === null) {
+            return;
+        }
+        $stmt = $this->pdo->prepare('SELECT rental_request_id, renter_id, owner_id FROM bookings WHERE id = ?');
+        $stmt->execute([$bookingId]);
+        $b = $stmt->fetch();
+        if ($b) {
+            $this->notifier->queue((int) ($role === 'owner' ? $b['owner_id'] : $b['renter_id']), $type, (int) $b['rental_request_id'], $data);
+        }
     }
 
     /** Hold the owner's payout while a dispute is open (it is not transferred until released). */

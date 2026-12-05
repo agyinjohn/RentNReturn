@@ -18,7 +18,7 @@ use PDO;
  */
 final class BookingService
 {
-    public function __construct(private PDO $pdo, private array $rules)
+    public function __construct(private PDO $pdo, private array $rules, private ?\App\Notifications\Notifier $notifier = null)
     {
     }
 
@@ -476,5 +476,7 @@ final class BookingService
             INSERT INTO booking_events (rental_request_id, booking_id, actor_user_id, actor_role, from_status, to_status, note)
             VALUES (?, ?, ?, ?, ?, ?, ?)
         ')->execute([$requestId, $bookingId, $actorId, $role, $from, $to, $note]);
+        // Same transaction as the change: the notification exists if and only if the change does.
+        $this->notifier?->bookingEvent($requestId, $from, $to, $role);
     }
 }

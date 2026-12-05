@@ -81,6 +81,10 @@ CI runs it on every push (`.github/workflows/tests.yml`) against MySQL 8.0 and M
   their money, disputes and an audit log of every admin action. Renters and owners can report a problem on a paid
   booking (messages, private photo evidence); the payout is held until an admin decides. Card chargebacks are
   recorded separately. See [docs/STEP_7_REPORT.md](docs/STEP_7_REPORT.md).
+- **Notifications and account controls:** emails to renter and owner at every booking step (sent through an outbox,
+  so never lost or sent for a change that did not happen), optional texts, message preferences, re-verified email
+  change, data export and account closure. See [docs/STEP_8_REPORT.md](docs/STEP_8_REPORT.md) and
+  [docs/PRIVACY_AND_RETENTION.md](docs/PRIVACY_AND_RETENTION.md).
 - **Listings:** 1–5 photos, AI-suggested title/description (Groq, Gemini or OpenAI; reviewed and edited by the owner
   before saving), category, condition, daily price in £, availability window. Publish/unpublish. With no AI key,
   or if the AI call fails, the owner writes the title and description themselves.

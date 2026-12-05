@@ -9,6 +9,8 @@ USE p2p_rent;
 CREATE TABLE users (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     email VARCHAR(255) NOT NULL UNIQUE,
+    -- New address waiting for its verification link (email change).
+    pending_email VARCHAR(255) NULL,
     email_verified_at TIMESTAMP NULL,
     password_hash VARCHAR(255) NOT NULL,
     session_version INT UNSIGNED NOT NULL DEFAULT 0,
@@ -23,10 +25,15 @@ CREATE TABLE users (
     -- Renter's Stripe customer (card details live at Stripe, never here).
     stripe_customer_id VARCHAR(255) NULL,
     contact_preference ENUM('email', 'phone', 'both') NOT NULL DEFAULT 'email',
+    -- Optional channels (booking emails are always sent; they are needed to run a booking).
+    notify_sms TINYINT(1) NOT NULL DEFAULT 0,
+    marketing_opt_in_at DATETIME NULL,
     -- 'user' or 'admin' (granted only with bin/admin.php). Suspended accounts cannot log in.
     role VARCHAR(16) NOT NULL DEFAULT 'user',
     suspended_at DATETIME NULL,
     suspension_reason VARCHAR(255) NULL,
+    -- Account closed by its owner: personal details removed, records kept anonymised.
+    closed_at DATETIME NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_users_phone (phone)
@@ -394,6 +401,26 @@ CREATE TABLE audit_log (
     INDEX idx_audit_actor (actor_user_id, id)
 ) ENGINE=InnoDB;
 
+-- Outbox: written in the same transaction as the change it reports, delivered just after the request (and retried
+-- by bin/cleanup.php), so a notification is never lost and never sent for a change that was rolled back.
+CREATE TABLE notifications (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    channel VARCHAR(8) NOT NULL DEFAULT 'email',
+    type VARCHAR(48) NOT NULL,
+    rental_request_id INT UNSIGNED NULL,
+    data TEXT NULL,
+    status VARCHAR(12) NOT NULL DEFAULT 'pending',
+    claim_token CHAR(16) NULL,
+    attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    last_error VARCHAR(255) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    sent_at DATETIME NULL,
+    INDEX idx_notifications_status (status, id),
+    INDEX idx_notifications_user (user_id, id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 INSERT INTO schema_migrations (version) VALUES
     ('2026_10_05_phase2_foundation'),
     ('2026_10_18_step1_accounts'),
@@ -402,4 +429,5 @@ INSERT INTO schema_migrations (version) VALUES
     ('2026_10_18_step4_payments'),
     ('2026_12_05_step5_wallets'),
     ('2026_12_06_require_listing_photos'),
-    ('2026_12_07_step7_admin_disputes');
+    ('2026_12_07_step7_admin_disputes'),
+    ('2026_12_08_step8_notifications_privacy');
