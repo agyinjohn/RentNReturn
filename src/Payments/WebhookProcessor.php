@@ -26,7 +26,8 @@ final class WebhookProcessor
         private string $signingSecret,
         private bool $liveKeys,
         private PaymentService $payments,
-        private ?ConnectService $connect
+        private ?ConnectService $connect,
+        private ?\App\Disputes\DisputeService $disputes = null
     ) {
     }
 
@@ -87,6 +88,9 @@ final class WebhookProcessor
             'checkout.session.async_payment_failed' => $this->payments->handleCheckoutFailed($object),
             'refund.created', 'refund.updated', 'refund.failed' => $this->payments->handleRefundUpdate($object),
             'account.updated' => $this->accountUpdated($object),
+            // Card chargebacks: recorded separately from renter/owner disputes, linked to the booking.
+            'charge.dispute.created' => $this->disputes?->recordChargeback($object) ?? 'ignored',
+            'charge.dispute.closed' => $this->disputes?->closeChargeback($object) ?? 'ignored',
             default => 'ignored',
         };
     }

@@ -32,6 +32,7 @@ $pageTitle = $pageTitle ?? 'RentNReturn';
           <a href="/payouts">Payouts</a>
           <a href="/requests">My requests</a>
           <a href="/profile">Profile</a>
+          <?php if (\App\Auth::isAdmin($currentUser)): ?><a href="/admin">Admin</a><?php endif; ?>
           <form method="post" action="/logout" style="display:inline;">
             <?= \App\Security::csrfField() ?>
             <button type="submit" class="btn btn-ghost btn-sm">Logout</button>

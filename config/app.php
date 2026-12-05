@@ -115,6 +115,14 @@ return [
         'live_approved' => getenv('PAYMENTS_LIVE_APPROVED') === 'yes',
     ],
 
+    'disputes' => [
+        // How long after a rental ends either party can still open a dispute.
+        'window_days' => (int) (getenv('DISPUTE_WINDOW_DAYS') ?: 14),
+        'max_evidence' => 10,
+        // Evidence photos are private: outside the web root, served only to the two parties and admins.
+        'evidence_path' => $storagePath . '/uploads/evidence',
+    ],
+
     'verification' => [
         'otp_ttl' => 600,
         'otp_max_attempts' => 5,

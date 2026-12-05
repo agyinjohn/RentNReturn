@@ -126,6 +126,11 @@ $eventText = static function (array $e): string {
             <button type="submit" class="btn btn-ghost btn-sm">Cancel and refund renter in full</button>
           </form>
         <?php endif; ?>
+        <?php if (in_array($rental['status'], [BookingStatus::CONFIRMED, BookingStatus::HANDOVER_READY, BookingStatus::IN_RENTAL, BookingStatus::RETURN_PENDING, BookingStatus::COMPLETED], true)): ?>
+          <a href="/rentals/<?= (int) $rental['id'] ?>/dispute" class="btn btn-ghost btn-sm">Report a problem</a>
+        <?php elseif ($rental['status'] === BookingStatus::DISPUTED && !empty($openDispute)): ?>
+          <a href="/disputes/<?= (int) $openDispute['id'] ?>" class="btn btn-secondary btn-sm">View dispute</a>
+        <?php endif; ?>
         <?php foreach ($actions as $to => $label): ?>
           <form method="post" action="/rentals/<?= (int) $rental['id'] ?>/status" style="display:inline;">
             <?= \App\Security::csrfField() ?>

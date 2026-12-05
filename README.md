@@ -47,6 +47,7 @@ Set real environment variables on servers rather than shipping a `.env` file. Al
 | `php bin/restore.php <dir> --yes` | Restore a backup (overwrites the configured database) |
 | `php bin/cleanup.php` | Hourly housekeeping: expire unpaid approvals and stale requests, tokens/limits, drafts, temp files |
 | `php bin/package.php` | Build a clean, secret-free source zip in `build/` |
+| `php bin/admin.php grant\|revoke\|list …` | Give or remove the admin role (the only way to become an admin) |
 | `php bin/payments.php status\|refund\|release-due\|webhooks …` | Inspect a booking's money, refund, release owner payouts, list failed webhooks |
 | `php bin/verification.php status\|withdraw\|record …` | View a user's verification history; withdraw or record identity outcomes |
 | `composer test` | Run the test suite (needs a MySQL/MariaDB server; see below) |
@@ -76,6 +77,10 @@ CI runs it on every push (`.github/workflows/tests.yml`) against MySQL 8.0 and M
   eligible devices; see [docs/STEP_5_REPORT.md](docs/STEP_5_REPORT.md)); bookings are confirmed only by signed
   Stripe webhooks; owners get paid through Stripe Connect Express when the rental is completed; refunds, payouts and
   an append-only money ledger. See [docs/STEP_4_REPORT.md](docs/STEP_4_REPORT.md).
+- **Admin and disputes:** `/admin` for admins only (granted with `bin/admin.php`): users, listings, bookings with
+  their money, disputes and an audit log of every admin action. Renters and owners can report a problem on a paid
+  booking (messages, private photo evidence); the payout is held until an admin decides. Card chargebacks are
+  recorded separately. See [docs/STEP_7_REPORT.md](docs/STEP_7_REPORT.md).
 - **Listings:** 1–5 photos, AI-suggested title/description (Groq, Gemini or OpenAI; reviewed and edited by the owner
   before saving), category, condition, daily price in £, availability window. Publish/unpublish. With no AI key,
   or if the AI call fails, the owner writes the title and description themselves.

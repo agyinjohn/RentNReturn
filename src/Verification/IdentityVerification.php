@@ -93,7 +93,7 @@ final class IdentityVerification
         try {
             $this->pdo->prepare('UPDATE users SET identity_verified_at = NULL WHERE id = ?')->execute([$userId]);
             $this->pdo->prepare("INSERT INTO user_verifications (user_id, type, provider, status, detail, failed_at) VALUES (?, 'identity', ?, 'withdrawn', ?, UTC_TIMESTAMP())")
-                ->execute([$userId, $actor, mb_substr($reason, 0, 255)]);
+                ->execute([$userId, mb_substr($actor, 0, 32), mb_substr($reason, 0, 255)]);
             $this->pdo->commit();
         } catch (\Throwable $e) {
             $this->pdo->rollBack();

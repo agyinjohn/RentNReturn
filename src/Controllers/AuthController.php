@@ -50,7 +50,7 @@ class AuthController extends Controller
         }
 
         $pdo = Database::get($this->config);
-        $stmt = $pdo->prepare('SELECT id, password_hash, session_version FROM users WHERE email = ?');
+        $stmt = $pdo->prepare('SELECT id, password_hash, session_version, suspended_at FROM users WHERE email = ?');
         $stmt->execute([$email]);
         $user = $stmt->fetch();
         $valid = password_verify($password, $user ? $user['password_hash'] : self::DUMMY_HASH);
@@ -63,6 +63,11 @@ class AuthController extends Controller
         }
 
         $limiter->clear($emailBucket);
+        if ($user['suspended_at'] !== null) {
+            $_SESSION['auth_error'] = 'This account has been suspended. Please contact RentNReturn support.';
+            $this->redirect('/login');
+            return;
+        }
         if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
             $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([password_hash($password, PASSWORD_DEFAULT), $user['id']]);
         }

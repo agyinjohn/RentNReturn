@@ -81,6 +81,32 @@ $router->get('/payouts/return', 'App\Controllers\PaymentController::onboardRetur
 $router->get('/payouts/refresh', 'App\Controllers\PaymentController::onboardRefresh', true);
 $router->post('/payouts/dashboard', 'App\Controllers\PaymentController::stripeDashboard', true);
 
+// Disputes (renter / owner; admins see them too)
+$router->get('/disputes', 'App\Controllers\DisputeController::index', true);
+$router->get('/rentals/{id}/dispute', 'App\Controllers\DisputeController::newForm', true, true);
+$router->post('/rentals/{id}/dispute', 'App\Controllers\DisputeController::create', true, true);
+$router->get('/disputes/{id}', 'App\Controllers\DisputeController::show', true);
+$router->post('/disputes/{id}/messages', 'App\Controllers\DisputeController::message', true);
+$router->post('/disputes/{id}/evidence', 'App\Controllers\DisputeController::evidence', true);
+$router->get('/disputes/{id}/evidence/{eid}', 'App\Controllers\DisputeController::evidenceFile', true);
+
+// Admin (role "admin" only — everyone else gets 404). Every change needs a reason and is audit-logged.
+$router->adminGet('/admin', 'App\Controllers\AdminController::overview');
+$router->adminGet('/admin/users', 'App\Controllers\AdminController::users');
+$router->adminGet('/admin/users/{id}', 'App\Controllers\AdminController::user');
+$router->adminPost('/admin/users/{id}/suspend', 'App\Controllers\AdminController::suspend');
+$router->adminPost('/admin/users/{id}/unsuspend', 'App\Controllers\AdminController::unsuspend');
+$router->adminPost('/admin/users/{id}/withdraw-identity', 'App\Controllers\AdminController::withdrawIdentity');
+$router->adminGet('/admin/listings', 'App\Controllers\AdminController::listings');
+$router->adminPost('/admin/listings/{id}/unpublish', 'App\Controllers\AdminController::unpublishListing');
+$router->adminGet('/admin/bookings', 'App\Controllers\AdminController::bookingList');
+$router->adminGet('/admin/bookings/{id}', 'App\Controllers\AdminController::booking');
+$router->adminPost('/admin/bookings/{id}/refund', 'App\Controllers\AdminController::refund');
+$router->adminPost('/admin/bookings/{id}/retry-payout', 'App\Controllers\AdminController::retryPayout');
+$router->adminGet('/admin/disputes', 'App\Controllers\AdminController::disputeList');
+$router->adminPost('/admin/disputes/{id}/resolve', 'App\Controllers\AdminController::resolveDispute');
+$router->adminGet('/admin/audit', 'App\Controllers\AdminController::auditLog');
+
 // Stripe → RentNReturn. Authenticated by signature inside the handler; the only way a booking becomes paid.
 $router->webhook('/webhooks/stripe', 'App\Controllers\WebhookController::stripe');
 

@@ -24,7 +24,8 @@ class WebhookController extends Controller
             $secret,
             (bool) preg_match('/^(sk|rk)_live_/', $this->config['stripe']['secret_key']),
             $this->payments(),
-            $this->connect()
+            $this->connect(),
+            $this->disputes()
         );
         [$status, $body] = $processor->handle((string) file_get_contents('php://input'), (string) ($_SERVER['HTTP_STRIPE_SIGNATURE'] ?? ''));
         http_response_code($status);

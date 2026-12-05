@@ -30,6 +30,19 @@ class Router
         return $this;
     }
 
+    /** Admin-only pages. Everyone else gets a plain 404, so the admin area's existence is not revealed. */
+    public function adminGet(string $path, string $handler): self
+    {
+        $this->routes[] = ['GET', $path, $handler, true, true, false, true];
+        return $this;
+    }
+
+    public function adminPost(string $path, string $handler): self
+    {
+        $this->routes[] = ['POST', $path, $handler, true, true, false, true];
+        return $this;
+    }
+
     /**
      * A POST from another server (payment-provider webhook). No CSRF token or session: the handler MUST
      * authenticate the request itself (e.g. by verifying the provider's signature).
@@ -49,11 +62,17 @@ class Router
         foreach ($this->routes as $route) {
             [$routeMethod, $pattern, $handler, $auth, $verified] = $route;
             $isWebhook = $route[5] ?? false;
+            $adminOnly = $route[6] ?? false;
             if ($routeMethod !== $method) {
                 continue;
             }
             $params = $this->match($pattern, $uri);
             if ($params !== null) {
+                if ($adminOnly && !Auth::isAdmin(Auth::user($this->config))) {
+                    http_response_code(404);
+                    echo $this->render('404', ['currentUser' => Auth::user($this->config)]);
+                    return;
+                }
                 if ($method === 'POST' && !$isWebhook && !Security::validateCsrf()) {
                     http_response_code(419);
                     echo 'Your session security token expired or was invalid. Please go back, refresh the page and try again.';

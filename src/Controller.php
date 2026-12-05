@@ -70,6 +70,27 @@ abstract class Controller
         return $this->config['stripe']['secret_key'] !== '' ? new StripeGateway($this->config['stripe']) : null;
     }
 
+    protected function disputes(): \App\Disputes\DisputeService
+    {
+        $pdo = Database::get($this->config);
+        return new \App\Disputes\DisputeService($pdo, $this->bookings(), $this->payments(), new \App\Admin\AuditLog($pdo), $this->config);
+    }
+
+    protected function audit(): \App\Admin\AuditLog
+    {
+        return new \App\Admin\AuditLog(Database::get($this->config));
+    }
+
+    /** Stream a private image file to the browser. */
+    protected function sendImage(string $path, string $type): void
+    {
+        header('Content-Type: ' . $type);
+        header('Content-Length: ' . filesize($path));
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+        readfile($path);
+    }
+
     protected function tokens(): UserTokens
     {
         return new UserTokens(Database::get($this->config));

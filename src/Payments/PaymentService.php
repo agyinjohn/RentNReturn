@@ -420,9 +420,9 @@ final class PaymentService
             Logger::error('Refund after the owner was already paid — transfer reversal needed (Step 6)', ['payout_id' => $payout['id']]);
             return;
         }
-        if (in_array($payout['status'], ['pending', 'awaiting_owner_account', 'failed'], true)) {
+        if (in_array($payout['status'], ['pending', 'awaiting_owner_account', 'failed', 'held'], true)) {
             $this->pdo->prepare('UPDATE payouts SET amount_pence = ?, status = ?, note = ? WHERE id = ?')
-                ->execute([$owner, $owner === 0 ? 'cancelled' : $payout['status'], $owner === 0 ? 'Cancelled: payment refunded in full' : 'Reduced after a partial refund', $payout['id']]);
+                ->execute([$owner, $owner === 0 ? 'cancelled' : $payout['status'], $owner === 0 ? 'Cancelled: payment refunded in full' : ($payout['status'] === 'held' ? $payout['note'] : 'Reduced after a partial refund'), $payout['id']]);
         }
     }
 
@@ -486,6 +486,43 @@ final class PaymentService
         }
         Logger::info('Owner payout transferred', ['payout_id' => $payout['id'], 'amount' => $payout['amount_pence']]);
         return 'transferred';
+    }
+
+    /** Hold the owner's payout while a dispute is open (it is not transferred until released). */
+    public function holdPayout(int $bookingId, string $reason): bool
+    {
+        $stmt = $this->pdo->prepare("UPDATE payouts SET status = 'held', note = ? WHERE booking_id = ? AND status IN ('pending', 'awaiting_owner_account', 'failed')");
+        $stmt->execute([mb_substr('Held: ' . $reason, 0, 255), $bookingId]);
+        return $stmt->rowCount() === 1;
+    }
+
+    /** Lift a dispute hold; the payout is then sent as usual once the rental is completed. */
+    public function releaseHold(int $bookingId): string
+    {
+        $this->pdo->prepare("UPDATE payouts SET status = IF(amount_pence = 0, 'cancelled', 'pending'), note = NULL WHERE booking_id = ? AND status = 'held'")->execute([$bookingId]);
+        return $this->releasePayout($bookingId);
+    }
+
+    /** The successful payment for a booking (the one refunds are made against), or null. */
+    public function paidPayment(int $bookingId): ?array
+    {
+        $stmt = $this->pdo->prepare("SELECT * FROM payments WHERE booking_id = ? AND status IN ('succeeded', 'partially_refunded', 'refunded') ORDER BY id DESC LIMIT 1");
+        $stmt->execute([$bookingId]);
+        return $stmt->fetch() ?: null;
+    }
+
+    /** The payment a Stripe charge / PaymentIntent belongs to (for chargebacks), or null. */
+    public function paymentForStripeIds(?string $chargeId, ?string $paymentIntentId): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM payments WHERE (charge_id IS NOT NULL AND charge_id = ?) OR (payment_intent_id IS NOT NULL AND payment_intent_id = ?) LIMIT 1');
+        $stmt->execute([$chargeId ?? '', $paymentIntentId ?? '']);
+        return $stmt->fetch() ?: null;
+    }
+
+    /** Record money taken back by the card network after a lost chargeback (append-only ledger). */
+    public function recordChargebackLoss(array $payment, int $amountPence, string $providerDisputeId): void
+    {
+        $this->ledger($payment, 'chargeback', -$amountPence, $providerDisputeId, 'stripe', 'Card chargeback lost');
     }
 
     /** Release every payout whose booking is completed (hourly cron, and after an owner finishes onboarding). */

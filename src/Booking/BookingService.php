@@ -153,6 +153,45 @@ final class BookingService
     }
 
     /**
+     * Put a paid booking into dispute (DisputeService only). Returns the status it had, to restore on resolution,
+     * or null if the booking was not in a status that can be disputed.
+     */
+    public function markDisputed(int $bookingId, ?int $actorId, string $role, string $note): ?string
+    {
+        return $this->locked($this->listingIdForBooking($bookingId), function () use ($bookingId, $actorId, $role, $note): ?string {
+            $booking = $this->lockBooking($bookingId);
+            $disputable = [BookingStatus::CONFIRMED, BookingStatus::HANDOVER_READY, BookingStatus::IN_RENTAL, BookingStatus::RETURN_PENDING, BookingStatus::COMPLETED];
+            if ($booking === null || !in_array($booking['status'], $disputable, true)) {
+                return null;
+            }
+            $this->setBookingStatus($booking, BookingStatus::DISPUTED, $actorId, $role, $note);
+            return $booking['status'];
+        });
+    }
+
+    /** End a dispute (DisputeService only): back to the status before the dispute, or cancelled/refunded. */
+    public function endDispute(int $bookingId, string $to, ?int $actorId, string $role, string $note): void
+    {
+        $this->locked($this->listingIdForBooking($bookingId), function () use ($bookingId, $to, $actorId, $role, $note): void {
+            $booking = $this->lockBooking($bookingId);
+            if ($booking !== null && $booking['status'] === BookingStatus::DISPUTED && in_array($to, BookingStatus::ALL, true)) {
+                $this->setBookingStatus($booking, $to, $actorId, $role, $note);
+            }
+        });
+    }
+
+    private function listingIdForBooking(int $bookingId): int
+    {
+        $stmt = $this->pdo->prepare('SELECT listing_id FROM bookings WHERE id = ?');
+        $stmt->execute([$bookingId]);
+        $id = $stmt->fetchColumn();
+        if ($id === false) {
+            throw new BookingException('Booking not found.');
+        }
+        return (int) $id;
+    }
+
+    /**
      * Owner cancels a booking that has already been paid (before handover). The caller (PaymentService) refunds
      * the renter in full. Returns the booking row as it was before cancelling.
      */

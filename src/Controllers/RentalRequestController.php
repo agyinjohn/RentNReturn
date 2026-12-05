@@ -66,6 +66,7 @@ class RentalRequestController extends Controller
             return;
         }
         $timeline = $this->bookings()->timeline((int) $rental['id']);
+        $openDispute = $rental['booking_id'] !== null ? $this->disputes()->openDisputeFor((int) $rental['booking_id']) : null;
         $payments = $this->payments();
         $paymentsEnabled = $payments->enabled();
         $split = $payments->split((int) $rental['total_pence']);

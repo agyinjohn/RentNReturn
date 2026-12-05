@@ -54,7 +54,8 @@ accepts only UK mobiles). Failures are logged as `"message":"SMS delivery failed
    profile (branding shown to owners during onboarding).
 3. Developers → Webhooks → *Add endpoint* `https://<domain>/webhooks/stripe` with events
    `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`,
-   `checkout.session.async_payment_failed`, `refund.created`, `refund.updated`, `refund.failed`, and
+   `checkout.session.async_payment_failed`, `refund.created`, `refund.updated`, `refund.failed`,
+   `charge.dispute.created`, `charge.dispute.closed` (card chargebacks), and
    `account.updated` (tick **Listen to events on Connected accounts** for that one). Copy the signing secret into
    `STRIPE_WEBHOOK_SECRET`.
 4. Settings → Payment methods: keep **Cards**, **Apple Pay** and **Google Pay** on (default). No Apple Pay domain
@@ -68,6 +69,13 @@ deliveries for 3 days; processing is idempotent, so retries and replays are safe
 
 Money for a booking: `php bin/payments.php status <bookingId>`. Refund: `php bin/payments.php refund <bookingId> <£> "<reason>"`.
 Owner payouts are sent when the booking is completed; failed or waiting ones are retried hourly by `bin/cleanup.php`.
+
+### Admins
+
+Admin access is granted only on the server: `php bin/admin.php grant <email> "<reason>"` (the account must have a
+verified email), `... revoke <email> "<reason>"`, `... list`. Admins use `/admin` (everyone else gets "not found").
+Every admin action needs a reason and is kept in the append-only audit log (Admin → Audit log). Give each admin
+their own account; remove access the day someone leaves.
 
 ### Identity verification
 
