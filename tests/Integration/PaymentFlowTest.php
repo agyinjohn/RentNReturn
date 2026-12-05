@@ -46,7 +46,7 @@ final class PaymentFlowTest extends IntegrationTestCase
     {
         $r = $renter->post("/rentals/{$requestId}/pay", $extra);
         $this->assertSame(303, $r->status, 'Pay should redirect to Stripe Checkout');
-        $this->assertStringStartsWith('https://checkout.stripe.test/c/pay/cs_test_', (string) $r->location());
+        $this->assertStringStartsWith('https://checkout.stripe.com/c/pay/cs_test_', (string) $r->location());
         return $this->db()->query("SELECT * FROM payments WHERE checkout_session_id = '" . basename((string) $r->location()) . "'")->fetch();
     }
 
@@ -81,7 +81,7 @@ final class PaymentFlowTest extends IntegrationTestCase
     {
         $r = $owner->post('/payouts/onboard');
         $this->assertSame(303, $r->status);
-        $this->assertStringStartsWith('https://connect.stripe.test/setup/acct_', (string) $r->location());
+        $this->assertStringStartsWith('https://connect.stripe.com/setup/e/acct_', (string) $r->location());
         $account = (string) $this->db()->query("SELECT stripe_account_id FROM connected_accounts WHERE user_id = {$ownerId}")->fetchColumn();
         [$status] = $this->webhook('account.updated', ['id' => $account, 'object' => 'account', 'details_submitted' => true, 'charges_enabled' => true,
             'payouts_enabled' => true, 'requirements' => ['currently_due' => []]], [], $app);
@@ -108,6 +108,7 @@ final class PaymentFlowTest extends IntegrationTestCase
         $this->assertSame('booking_' . $bookingId, $sent['params']['payment_intent_data']['transfer_group']);
         $this->assertSame((string) $bookingId, $sent['params']['metadata']['booking_id']);
         $this->assertSame('checkout-' . $payment['id'], $sent['idempotency_key']);
+        $this->assertSame(['card'], $sent['params']['payment_method_types'], 'Cards only (Apple Pay / Google Pay included); no slow bank methods');
         $this->assertStringStartsWith('cus_', $sent['params']['customer']);
         $this->assertLessThanOrEqual(strtotime($this->db()->query("SELECT payment_due_at FROM bookings WHERE id = {$bookingId}")->fetchColumn() . ' UTC'), (int) $sent['params']['expires_at']);
 
@@ -143,6 +144,31 @@ final class PaymentFlowTest extends IntegrationTestCase
         // Once paid, it cannot be paid again.
         $renter->post("/rentals/{$requestId}/pay");
         $this->assertStringContainsString('already paid', $renter->get("/rentals/{$requestId}")->body);
+    }
+
+    /** Step 5: card, Apple Pay and Google Pay payments each create one payment, and record how the renter paid. */
+    public function testWalletAndCardPaymentsAreRecorded(): void
+    {
+        $cases = [
+            'apple_pay' => ['apple_pay', 'visa', '1881', 'Apple Pay (Visa •••• 1881)'],
+            'google_pay' => ['google_pay', 'mastercard', '1881', 'Google Pay (Mastercard •••• 1881)'],
+            '' => ['card', 'amex', '4242', 'card (Amex •••• 4242)'],
+        ];
+        foreach ($cases as $wallet => [$type, $brand, $last4, $label]) {
+            self::$stripe->config(['wallet' => $wallet, 'card_brand' => $brand]);
+            [$renter, , $requestId, $bookingId] = $this->approvedBooking();
+            $payment = $this->startCheckout($renter, $requestId);
+            $this->assertSame([200, 'confirmed'], $this->webhook('checkout.session.completed', $this->paidSession($payment)));
+            $this->assertSame(['payment_method' => $type, 'card_brand' => $brand, 'card_last4' => $last4],
+                $this->db()->query("SELECT payment_method, card_brand, card_last4 FROM payments WHERE id = {$payment['id']}")->fetch());
+            // Refreshing the return page and Stripe retrying the event still leave exactly one payment and charge.
+            $renter->get("/rentals/{$requestId}?payment=success");
+            $this->webhook('checkout.session.completed', $this->paidSession($payment));
+            $this->assertSame(1, (int) $this->db()->query("SELECT COUNT(*) FROM payments WHERE booking_id = {$bookingId}")->fetchColumn());
+            $this->assertSame([['charge', 4797], ['platform_fee', 480]], $this->ledger($bookingId));
+            $this->assertStringContainsString('with ' . $label, $renter->get("/rentals/{$requestId}")->body, $type);
+        }
+        self::$stripe->config(['wallet' => '', 'card_brand' => 'visa']);
     }
 
     public function testOpenCheckoutIsReusedAndOnlyTheRenterCanPay(): void

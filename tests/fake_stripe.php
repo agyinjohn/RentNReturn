@@ -64,21 +64,32 @@ switch (true) {
         $obj = $state['objects'][$m[1]] ?? $error(404, 'No such account');
         $respond(200, $obj);
     case $method === 'POST' && preg_match('#^/v1/accounts/([\w]+)/login_links$#', $path, $m):
-        $respond(200, ['object' => 'login_link', 'url' => 'https://connect.stripe.test/express/' . $m[1]]);
+        $respond(200, ['object' => 'login_link', 'url' => 'https://connect.stripe.com/express/' . $m[1]]);
     case $method === 'POST' && $path === '/v1/account_links':
-        $respond(200, ['object' => 'account_link', 'url' => 'https://connect.stripe.test/setup/' . $params['account'], 'expires_at' => time() + 300]);
+        $respond(200, ['object' => 'account_link', 'url' => 'https://connect.stripe.com/setup/e/' . $params['account'], 'expires_at' => time() + 300]);
     case $method === 'POST' && $path === '/v1/checkout/sessions':
         $total = 0;
         foreach ($params['line_items'] ?? [] as $li) {
             $total += (int) $li['price_data']['unit_amount'] * (int) $li['quantity'];
         }
         $id = $newId('cs_test_');
-        $obj = ['id' => $id, 'object' => 'checkout.session', 'url' => 'https://checkout.stripe.test/c/pay/' . $id, 'status' => 'open', 'payment_status' => 'unpaid',
+        $obj = ['id' => $id, 'object' => 'checkout.session', 'url' => 'https://checkout.stripe.com/c/pay/' . $id, 'status' => 'open', 'payment_status' => 'unpaid',
             'amount_total' => $total, 'currency' => 'gbp', 'expires_at' => (int) ($params['expires_at'] ?? time() + 86400), 'customer' => $params['customer'] ?? null,
             'metadata' => $params['metadata'] ?? [], 'payment_intent' => null, 'mode' => 'payment'];
         break;
     case $method === 'GET' && preg_match('#^/v1/payment_intents/([\w]+)$#', $path, $m):
-        $respond(200, ['id' => $m[1], 'object' => 'payment_intent', 'status' => 'succeeded', 'latest_charge' => 'ch_' . substr($m[1], 3)]);
+        $chargeId = 'ch_' . substr($m[1], 3);
+        $charge = $chargeId;
+        if (in_array('latest_charge', (array) ($params['expand'] ?? []), true)) {
+            // Test control: config[wallet] = apple_pay | google_pay | (empty for a plain card)
+            $wallet = $state['config']['wallet'] ?? '';
+            $card = ['brand' => $state['config']['card_brand'] ?? 'visa', 'last4' => '4242', 'exp_month' => 12, 'exp_year' => 2030, 'wallet' => null];
+            if ($wallet !== '') {
+                $card['wallet'] = ['type' => $wallet, 'dynamic_last4' => '1881', $wallet => new stdClass()];
+            }
+            $charge = ['id' => $chargeId, 'object' => 'charge', 'paid' => true, 'payment_method_details' => ['type' => 'card', 'card' => $card]];
+        }
+        $respond(200, ['id' => $m[1], 'object' => 'payment_intent', 'status' => 'succeeded', 'latest_charge' => $charge]);
     case $method === 'POST' && $path === '/v1/refunds':
         if (!empty($state['config']['fail_next_refund'])) {
             $state['config']['fail_next_refund'] = '';

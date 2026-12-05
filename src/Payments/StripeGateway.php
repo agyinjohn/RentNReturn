@@ -71,7 +71,8 @@ final class StripeGateway
 
     public function retrievePaymentIntent(string $paymentIntentId): array
     {
-        return $this->client->paymentIntents->retrieve($paymentIntentId)->toArray();
+        // latest_charge expanded: its payment_method_details say card vs Apple Pay / Google Pay, brand and last 4.
+        return $this->client->paymentIntents->retrieve($paymentIntentId, ['expand' => ['latest_charge']])->toArray();
     }
 
     public function refund(string $paymentIntentId, int $amountPence, array $metadata, string $idempotencyKey): array

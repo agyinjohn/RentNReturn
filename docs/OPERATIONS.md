@@ -57,7 +57,9 @@ accepts only UK mobiles). Failures are logged as `"message":"SMS delivery failed
    `checkout.session.async_payment_failed`, `refund.created`, `refund.updated`, `refund.failed`, and
    `account.updated` (tick **Listen to events on Connected accounts** for that one). Copy the signing secret into
    `STRIPE_WEBHOOK_SECRET`.
-4. Local development: `stripe listen --forward-to localhost:8080/webhooks/stripe` (Stripe CLI) prints a
+4. Settings → Payment methods: keep **Cards**, **Apple Pay** and **Google Pay** on (default). No Apple Pay domain
+   registration is needed: payments use Stripe's hosted Checkout page, not wallet buttons embedded on our site.
+5. Local development: `stripe listen --forward-to localhost:8080/webhooks/stripe` (Stripe CLI) prints a
    `whsec_…` secret for `STRIPE_WEBHOOK_SECRET`.
 
 Payments are confirmed **only** by the webhook — if it is misconfigured, renters pay but bookings stay "awaiting

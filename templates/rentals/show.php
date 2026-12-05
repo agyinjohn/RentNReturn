@@ -83,6 +83,7 @@ $eventText = static function (array $e): string {
           <form method="post" action="/rentals/<?= (int) $rental['id'] ?>/pay" style="margin-bottom: 16px;">
             <?= \App\Security::csrfField() ?>
             <button type="submit" class="btn btn-primary">Pay <?= Money::format($split['charge']) ?> securely</button>
+            <p class="form-hint">Card, Apple Pay or Google Pay, on Stripe's secure payment page.</p>
           </form>
         <?php endif; ?>
       <?php endif; ?>
@@ -91,7 +92,7 @@ $eventText = static function (array $e): string {
       <?php if ($payment && in_array($payment['status'], ['succeeded', 'refunded', 'partially_refunded'], true)): ?>
         <div class="money-box">
           <p><strong>Paid <?= Money::format((int) $payment['amount_pence']) ?></strong>
-            <span class="meta">on <?= htmlspecialchars((new DateTimeImmutable($payment['paid_at'], new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Europe/London'))->format('j M Y, H:i')) ?> by card via Stripe</span></p>
+            <span class="meta">on <?= htmlspecialchars((new DateTimeImmutable($payment['paid_at'], new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Europe/London'))->format('j M Y, H:i')) ?> with <?= htmlspecialchars(\App\Payments\PaymentService::describeMethod($payment)) ?></span></p>
           <?php foreach ($money['refunds'] as $refund): ?>
             <p class="meta">Refund <?= Money::format((int) $refund['amount_pence']) ?> — <?= htmlspecialchars($refund['status']) ?> (<?= htmlspecialchars($refund['reason']) ?>)</p>
           <?php endforeach; ?>

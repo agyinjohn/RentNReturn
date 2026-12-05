@@ -59,7 +59,8 @@ See [docs/OPERATIONS.md](docs/OPERATIONS.md) for deployment, backups/restore, lo
 TEST_DB_USERNAME=root TEST_DB_PASSWORD=secret composer test
 ```
 
-The suite creates and drops a `rentnreturn_test` database, starts the app on PHP's built-in server and drives it over
+One test drives a real Chromium browser (Node.js + Playwright: `npm install -g playwright && playwright install chromium`);
+it is skipped where Playwright is not installed. The suite creates and drops a `rentnreturn_test` database, starts the app on PHP's built-in server and drives it over
 HTTP (CSRF, sessions, login limits, verification, password reset, uploads, error handling, migrations).
 CI runs it on every push (`.github/workflows/tests.yml`) against MySQL 8.0 and MariaDB 10.11.
 
@@ -71,7 +72,8 @@ CI runs it on every push (`.github/workflows/tests.yml`) against MySQL 8.0 and M
   development until one is chosen), and the public **RentNReturn Verified ✓** badge (email + mobile + identity),
   derived only from server-side results. Public pages use display names and never show legal names or contact
   details; public member pages at `/people/{id}`. See [docs/STEP_3_REPORT.md](docs/STEP_3_REPORT.md).
-- **Payments (Stripe, test mode):** renters pay through Stripe Checkout; bookings are confirmed only by signed
+- **Payments (Stripe, test mode):** renters pay through Stripe Checkout by card, Apple Pay or Google Pay (shown on
+  eligible devices; see [docs/STEP_5_REPORT.md](docs/STEP_5_REPORT.md)); bookings are confirmed only by signed
   Stripe webhooks; owners get paid through Stripe Connect Express when the rental is completed; refunds, payouts and
   an append-only money ledger. See [docs/STEP_4_REPORT.md](docs/STEP_4_REPORT.md).
 - **Listings:** 1–5 photos, AI-suggested title/description (Groq, Gemini or OpenAI; reviewed and edited by the owner

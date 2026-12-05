@@ -100,6 +100,8 @@ final class CsrfAndSessionTest extends IntegrationTestCase
         $this->assertSame('strict-origin-when-cross-origin', $r->header('Referrer-Policy'));
         $this->assertStringContainsString("script-src 'self'", (string) $r->header('Content-Security-Policy'));
         $this->assertStringContainsString("frame-ancestors 'self'", (string) $r->header('Content-Security-Policy'));
+        // Forms may only lead to this site or Stripe's hosted payment/onboarding pages (browsers check redirects too).
+        $this->assertStringContainsString("form-action 'self' https://checkout.stripe.com https://connect.stripe.com;", (string) $r->header('Content-Security-Policy'));
     }
 
     public function testPasswordChangeSignsOutOtherSessions(): void

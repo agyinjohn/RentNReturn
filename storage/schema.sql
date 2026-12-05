@@ -222,6 +222,10 @@ CREATE TABLE payments (
     checkout_url VARCHAR(1000) NULL,
     payment_intent_id VARCHAR(255) NULL,
     charge_id VARCHAR(255) NULL,
+    -- How the renter paid: card / apple_pay / google_pay, with brand and last 4 digits (never the card number).
+    payment_method VARCHAR(32) NULL,
+    card_brand VARCHAR(20) NULL,
+    card_last4 CHAR(4) NULL,
     currency CHAR(3) NOT NULL DEFAULT 'gbp',
     rental_pence INT UNSIGNED NOT NULL,
     platform_fee_pence INT UNSIGNED NOT NULL,
@@ -319,4 +323,5 @@ INSERT INTO schema_migrations (version) VALUES
     ('2026_10_18_step1_accounts'),
     ('2026_10_18_step2_bookings'),
     ('2026_10_18_step3_verification'),
-    ('2026_10_18_step4_payments');
+    ('2026_10_18_step4_payments'),
+    ('2026_12_05_step5_wallets');

@@ -36,6 +36,11 @@ jobs:
           ini-values: upload_max_filesize=6M, post_max_size=32M
           coverage: none
       - run: composer install --no-interaction --no-progress
+      # Real-browser test (tests/browser): checks the Pay / payout-setup buttons actually reach Stripe in Chromium.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install -g playwright@1.63.0 && playwright install --with-deps chromium
       - run: for f in $(git ls-files '*.php'); do php -l "$f" > /dev/null || exit 1; done
       - run: vendor/bin/phpunit
         env:

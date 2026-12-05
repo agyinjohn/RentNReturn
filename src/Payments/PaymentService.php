@@ -131,6 +131,10 @@ final class PaymentService
 
         return [
             'mode' => 'payment',
+            // Cards only: Apple Pay and Google Pay are part of the card method and appear automatically on
+            // eligible devices. Slow methods (bank debits, transfers) are excluded — they can settle days later,
+            // after the booking's payment deadline has released the dates.
+            'payment_method_types' => ['card'],
             'line_items' => $lineItems,
             'customer' => $this->ensureCustomer((int) $booking['renter_id'], $booking['renter_email'], $booking['renter_name'], $booking['stripe_customer_id']),
             'client_reference_id' => (string) $booking['id'],
@@ -179,9 +183,13 @@ final class PaymentService
         }
 
         $chargeId = null;
+        $method = ['type' => null, 'brand' => null, 'last4' => null];
         try {
-            $chargeId = $this->stripe?->retrievePaymentIntent($intentId)['latest_charge'] ?? null;
-            $chargeId = is_array($chargeId) ? ($chargeId['id'] ?? null) : $chargeId;
+            $charge = $this->stripe?->retrievePaymentIntent($intentId)['latest_charge'] ?? null;
+            $chargeId = is_array($charge) ? ($charge['id'] ?? null) : $charge;
+            if (is_array($charge)) {
+                $method = self::paymentMethod($charge['payment_method_details'] ?? []);
+            }
         } catch (\Throwable $e) {
             Logger::warning('Could not look up the charge for a payment', ['payment_id' => $payment['id'], 'error' => $e->getMessage()]);
         }
@@ -195,8 +203,8 @@ final class PaymentService
                 $this->pdo->commit();
                 return 'already_recorded';
             }
-            $this->pdo->prepare("UPDATE payments SET status = 'succeeded', payment_intent_id = ?, charge_id = ?, paid_at = UTC_TIMESTAMP() WHERE id = ?")
-                ->execute([$intentId, $chargeId, $row['id']]);
+            $this->pdo->prepare("UPDATE payments SET status = 'succeeded', payment_intent_id = ?, charge_id = ?, payment_method = ?, card_brand = ?, card_last4 = ?, paid_at = UTC_TIMESTAMP() WHERE id = ?")
+                ->execute([$intentId, $chargeId, $method['type'], $method['brand'], $method['last4'], $row['id']]);
             $this->ledger($row, 'charge', (int) $row['amount_pence'], $intentId, 'stripe', 'Renter payment');
             $this->ledger($row, 'platform_fee', (int) $row['platform_fee_pence'], $intentId, 'system', 'RentNReturn commission');
             $other = $this->pdo->prepare("SELECT COUNT(*) FROM payments WHERE booking_id = ? AND id <> ? AND status IN ('succeeded', 'refunded', 'partially_refunded')");
@@ -220,6 +228,37 @@ final class PaymentService
         // Paid after the booking was released (deadline passed / cancelled): give the money back.
         $this->refund((int) $payment['id'], (int) $payment['amount_pence'], 'Payment arrived after the booking was released', 'system');
         return 'late_refunded';
+    }
+
+    /**
+     * How the renter paid, from a Stripe charge's payment_method_details: 'apple_pay' / 'google_pay' when a card
+     * was used through a wallet, otherwise the method type ('card'). Brand and last 4 digits are not sensitive.
+     *
+     * @return array{type: ?string, brand: ?string, last4: ?string}
+     */
+    public static function paymentMethod(array $details): array
+    {
+        $card = $details['card'] ?? [];
+        $type = $card['wallet']['type'] ?? ($details['type'] ?? null);
+        $last4 = $card['wallet']['dynamic_last4'] ?? ($card['last4'] ?? null);
+        return [
+            'type' => $type !== null ? mb_substr((string) $type, 0, 32) : null,
+            'brand' => isset($card['brand']) ? mb_substr((string) $card['brand'], 0, 20) : null,
+            'last4' => is_string($last4) && preg_match('/^\d{4}$/', $last4) ? $last4 : null,
+        ];
+    }
+
+    /** "Apple Pay (Visa •••• 4242)", "card (Mastercard •••• 4444)" — for the booking page. */
+    public static function describeMethod(?array $payment): string
+    {
+        $names = ['apple_pay' => 'Apple Pay', 'google_pay' => 'Google Pay', 'link' => 'Link', 'card' => 'card'];
+        $type = $payment['payment_method'] ?? null;
+        $label = $names[$type] ?? ($type !== null ? str_replace('_', ' ', $type) : 'card');
+        if (!empty($payment['card_brand']) && !empty($payment['card_last4'])) {
+            $brand = ['amex' => 'Amex', 'mastercard' => 'Mastercard', 'visa' => 'Visa'][$payment['card_brand']] ?? ucfirst($payment['card_brand']);
+            $label .= ' (' . $brand . ' •••• ' . $payment['card_last4'] . ')';
+        }
+        return $label;
     }
 
     /** checkout.session.expired: the renter did not finish paying. The booking stays payable until its deadline. */

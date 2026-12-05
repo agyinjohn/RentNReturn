@@ -25,6 +25,12 @@ final class Security
         return $provided !== '' && hash_equals(self::csrfToken(), $provided);
     }
 
+    /**
+     * Pages a form on this site may redirect to. Browsers apply form-action to the redirect after a form POST, so
+     * "Pay" (→ Stripe Checkout) and "Set up payouts" (→ Stripe Connect) need Stripe's hosted pages listed here.
+     */
+    public const FORM_TARGETS = ["'self'", 'https://checkout.stripe.com', 'https://connect.stripe.com'];
+
     public static function sendHeaders(array $config): void
     {
         header('X-Content-Type-Options: nosniff');
@@ -33,7 +39,7 @@ final class Security
         header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self)');
         header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; "
             . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; "
-            . "script-src 'self'; connect-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'");
+            . "script-src 'self'; connect-src 'self'; frame-ancestors 'self'; form-action " . implode(' ', self::FORM_TARGETS) . "; base-uri 'self'; object-src 'none'");
         if (($config['env'] ?? 'development') !== 'development') {
             header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
         }
